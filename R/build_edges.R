@@ -1,7 +1,6 @@
 build_edges <- function(obj,
-                        All_lr,
+                        lr_network,
                         Ligand_Ligand,
-                        All_lr_genes,
                         exp_cut = 0,
                         use_pct = T,
                         pct_cut = 0.1,
@@ -9,9 +8,14 @@ build_edges <- function(obj,
                         deg_list = NULL) {
 
   # 1) Average expression
+  all_lr_genes <- unique(c(
+    lr_network$ligand,
+    unlist(strsplit(lr_network$receptors, "\\+"))
+    ))
+
   avg <- AverageExpression(obj, group.by = "Cell.type")$RNA
   sample <- as.data.frame(avg)
-  sample <- sample[rownames(sample) %in% All_lr_genes, , drop = FALSE]
+  sample <- sample[rownames(sample) %in% all_lr_genes, , drop = FALSE]
   if (!nrow(sample)) {
     return(list(
       edges_df = data.table(),
@@ -22,8 +26,8 @@ build_edges <- function(obj,
   }
   cells <- colnames(sample)
   genes <- rownames(sample)
-  ligands <- intersect(genes, unique(All_lr$ligand))
-  all_rec_sets <- unique(All_lr$receptors)
+  ligands <- intersect(genes, unique(lr_network$ligand))
+  all_rec_sets <- unique(lr_network$receptors)
   recset_genes <- split_rec_set(all_rec_sets)
 
   # 2) set-up pct cut-off
@@ -104,7 +108,7 @@ build_edges <- function(obj,
   names(rec_by_cell) <- cells
 
   # 5) ligand → receptor set mapping
-  L_to_R <- split(All_lr$receptors, All_lr$ligand)
+  L_to_R <- split(lr_network$receptors, lr_network$ligand)
 
   # 6) Build edges
   edge_list <- list()

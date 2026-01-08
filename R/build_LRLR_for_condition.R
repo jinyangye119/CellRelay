@@ -1,15 +1,14 @@
 build_LRLR_for_condition <- function(obj_name,
                                      obj,
-                                     All_lr,
+                                     lr_network,
                                      Ligand_Ligand,
-                                     All_lr_genes,
                                      use_pct = TRUE,
                                      exp_cut = 0,
                                      pct_cut = 0.1,
                                      use_deg = TRUE,
                                      deg_list = NULL) {
   cat(sprintf("[Condition: %s] Building edges...\n", obj_name)); flush.console()
-  comp <- build_edges(obj, All_lr, Ligand_Ligand, All_lr_genes,
+  comp <- build_edges(obj, lr_network, Ligand_Ligand,
                       exp_cut=exp_cut, use_pct=use_pct, pct_cut=pct_cut,
                       use_deg=use_deg, deg_list=deg_list)
 
@@ -21,8 +20,8 @@ build_LRLR_for_condition <- function(obj_name,
   cells <- comp$cells
 
   # Precompute fast lookups
-  LR_lig_to_rec <- split(All_lr$receptors, All_lr$ligand)
-  LR_rec_to_lig <- split(All_lr$ligand, All_lr$receptors)
+  LR_lig_to_rec <- split(lr_network$receptors, lr_network$ligand)
+  LR_rec_to_lig <- split(lr_network$ligand, lr_network$receptors)
 
   # Helper functions
   f_L3R3 <- function(L1, R2, cellA, cellC) {
@@ -42,9 +41,9 @@ build_LRLR_for_condition <- function(obj_name,
     targets <- unlist(Ligand_Ligand[L3_set], use.names=FALSE)
 
     if (length(targets)==0) return(NA_character_)
-    valid <- All_lr[All_lr$ligand %in% targets &
-                    All_lr$ligand %in% lig_by_cell[[cellC]] &
-                    All_lr$receptors %in% rec_by_cell[[cellA]],]
+    valid <- lr_network[lr_network$ligand %in% targets &
+                    lr_network$ligand %in% lig_by_cell[[cellC]] &
+                    lr_network$receptors %in% rec_by_cell[[cellA]],]
     if (nrow(valid)) paste(paste(valid$ligand, valid$receptors, sep="_"), collapse=",")
     else NA_character_
   }
