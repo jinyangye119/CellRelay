@@ -1,0 +1,18 @@
+Package: CellRelay
+Type: Package
+Title: Cell-cell signaling relay network analysis
+Version: 0.0.0.9000
+Authors@R: c(
+    person(given = "Jin", family = "Ye", role = c("aut", "cre"), email = "TODO@example.com")
+)
+Description: TODO: Briefly describe what the package does.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Imports:
+    stats,
+    utils
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
