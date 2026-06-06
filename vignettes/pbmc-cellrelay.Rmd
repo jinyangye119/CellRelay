@@ -1,0 +1,196 @@
+---
+title: "CellRelay analysis of a PBMC single-cell dataset"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{CellRelay analysis of a PBMC single-cell dataset}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+This vignette shows a complete CellRelay workflow using the public 10x Genomics
+PBMC 3k dataset. The goal is to demonstrate package usage:
+
+1. download a PBMC dataset;
+2. preprocess the data with Seurat;
+3. generate a CellA-CellB-CellC LRLR relay table;
+4. calculate relay activity and permutation statistics;
+5. summarize cell relays and LR relay motifs;
+6. generate simple figures.
+
+For a publication-scale analysis, increase the number of cells, use curated
+cell-type labels and increase `n_perm`.
+
+## Install and load packages
+
+```{r load-packages, eval=FALSE}
+library(CellRelay)
+library(Seurat)
+library(dplyr)
+```
+
+## Download PBMC data
+
+```{r download-pbmc, eval=FALSE}
+work_dir <- file.path(tempdir(), "cellrelay_pbmc3k")
+dir.create(work_dir, showWarnings = FALSE, recursive = TRUE)
+
+pbmc_url <- paste0(
+  "https://cf.10xgenomics.com/samples/cell-exp/1.1.0/pbmc3k/",
+  "pbmc3k_filtered_gene_bc_matrices.tar.gz"
+)
+archive <- file.path(work_dir, "pbmc3k_filtered_gene_bc_matrices.tar.gz")
+
+if (!file.exists(archive)) {
+  download.file(pbmc_url, archive, mode = "wb")
+}
+untar(archive, exdir = work_dir)
+
+pbmc_counts <- Read10X(file.path(work_dir, "filtered_gene_bc_matrices", "hg19"))
+pbmc <- CreateSeuratObject(pbmc_counts, project = "PBMC3K", min.cells = 3, min.features = 200)
+```
+
+## Preprocess with Seurat
+
+```{r preprocess, eval=FALSE}
+pbmc[["percent.mt"]] <- PercentageFeatureSet(pbmc, pattern = "^MT-")
+pbmc <- subset(pbmc, subset = nFeature_RNA > 200 & nFeature_RNA < 2500 & percent.mt < 5)
+
+pbmc <- NormalizeData(pbmc)
+pbmc <- FindVariableFeatures(pbmc, selection.method = "vst", nfeatures = 2000)
+pbmc <- ScaleData(pbmc, features = VariableFeatures(pbmc))
+pbmc <- RunPCA(pbmc, features = VariableFeatures(pbmc))
+pbmc <- FindNeighbors(pbmc, dims = 1:10)
+pbmc <- FindClusters(pbmc, resolution = 0.5)
+
+# For a real biological analysis, replace these cluster labels with curated
+# PBMC cell-type annotations.
+pbmc$Cell.type <- paste0("Cluster_", Idents(pbmc))
+```
+
+## Load CellRelay prior databases
+
+```{r load-priors, eval=FALSE}
+db <- load_cellrelay_database()
+lr_network <- db$lr_network
+ligand_ligand <- db$ligand_ligand
+```
+
+## Generate a relay table
+
+The full PBMC relay table can be large. For a vignette-scale run, we subset to
+genes that are detected in this dataset and use relaxed settings.
+
+```{r generate-lrlr, eval=FALSE}
+lrlr_table <- generate_lrlr_table(
+  seurat_obj = pbmc,
+  lr_network = lr_network,
+  ligand_ligand = ligand_ligand,
+  condition_name = "PBMC3K",
+  exp_cut = 0,
+  use_pct = TRUE,
+  pct_cut = 0.05,
+  use_deg = FALSE
+)
+
+dim(lrlr_table)
+head(lrlr_table)
+```
+
+## Calculate relay activity
+
+```{r activity, eval=FALSE}
+avg_expr <- calculate_average_expression(
+  pbmc,
+  cell_type_label = "Cell.type",
+  assay = "RNA",
+  slot = "data"
+)
+
+lrlr_activity <- calculate_lrlr_activity(
+  lrlr_table,
+  avg_expr = avg_expr
+)
+
+head(lrlr_activity[, c("cellA", "cellB", "cellC", "L1", "R1", "L2", "R2", "LRLR_activity")])
+```
+
+## Run permutation testing
+
+For speed, this example uses only the first 1,000 candidate motifs and 10
+permutations. Increase `n_perm` for real analyses.
+
+```{r permutation, eval=FALSE}
+demo_lrlr <- lrlr_table[seq_len(min(1000, nrow(lrlr_table))), ]
+
+perm <- LRLR_permute_fast(
+  result_table = demo_lrlr,
+  seurat_obj = pbmc,
+  cell_type_label = "Cell.type",
+  n_perm = 10,
+  workers = 2,
+  seed = 1
+)
+
+head(perm)
+```
+
+## Summarize cell relays and LR relay motifs
+
+```{r summarize, eval=FALSE}
+cell_relays <- calculate_cell_relay(perm)
+lr_motifs <- calculate_lr_relay_motifs(perm)
+
+head(cell_relays)
+head(lr_motifs)
+```
+
+## Plot top relay programs
+
+```{r plots, eval=FALSE}
+plot_cell_relay(cell_relays, top_n = 10)
+plot_lr_relay_motifs(lr_motifs, top_n = 10)
+```
+
+## Optional feed-forward relay analysis
+
+If the generated LRLR table contains direct CellA-CellC candidate signals in
+the `L3R3` column, CellRelay can classify and test feed-forward relays.
+
+```{r ffd, eval=FALSE}
+ffd_candidates <- classify_ffd_relays(lrlr_table)
+summary_tables <- summarize_ffd_relays(ffd_candidates)
+summary_tables$status
+
+demo_ffd <- ffd_candidates[FFD_status == "FFD relay"]
+demo_ffd <- demo_ffd[seq_len(min(500, nrow(demo_ffd))), ]
+
+ffd_perm <- LRLR_permute_FFD_fast(
+  result_table = demo_ffd,
+  seurat_obj = pbmc,
+  cell_type_label = "Cell.type",
+  n_perm = 10,
+  seed = 1
+)
+
+head(ffd_perm)
+```
+
+## Recommended publication workflow
+
+For manuscript-quality analysis, we recommend:
+
+- use curated cell-type annotations rather than unsupervised cluster names;
+- run at least 100-1,000 permutations depending on dataset size;
+- report both `p_emp` and `p_specificity`;
+- validate top relays using spatial proximity, perturbation data or orthogonal
+  biological evidence when available;
+- interpret CellRelay motifs as candidate propagated signaling hypotheses.

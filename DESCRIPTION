@@ -1,18 +1,35 @@
 Package: CellRelay
 Type: Package
-Title: Cell-cell signaling relay network analysis
-Version: 0.0.0.9000
+Title: Multicellular Ligand-Receptor Relay Network Analysis
+Version: 0.1.0
 Authors@R: c(
-    person(given = "Jin", family = "Ye", role = c("aut", "cre"), email = "TODO@example.com")
+    person(given = "Jin", family = "Ye", role = c("aut", "cre"), email = "jinyangye119@users.noreply.github.com")
 )
-Description: TODO: Briefly describe what the package does.
+Description: Identifies multicellular ligand-receptor-ligand-receptor
+    relay motifs from single-cell and spatial transcriptomic data. CellRelay
+    models signaling as CellA-CellB-CellC cascades, links upstream and
+    downstream ligand-receptor events using ligand-target priors, scores relay
+    activity, performs permutation-based significance testing, and summarizes
+    cell relay and LR relay motif programs.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.2
 Imports:
+    data.table,
+    dplyr,
+    future,
+    future.apply,
+    ggplot2,
+    Matrix,
+    Seurat,
     stats,
+    tibble,
+    tidyr,
     utils
 Suggests:
+    knitr,
+    rmarkdown,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
+VignetteBuilder: knitr
