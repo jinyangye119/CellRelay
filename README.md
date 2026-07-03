@@ -8,9 +8,15 @@ Most cell-cell communication workflows infer pairwise sender-receiver
 ligand-receptor interactions. CellRelay extends this idea to coordinated
 three-cell cascades:
 
-```text
-CellA -- L1-R1 --> CellB -- L2-R2 --> CellC
-```
+
+<hr>
+
+<div  align="center">
+<img src="Figures/Fig1.png" width = "850" height = "300" alt="MetaLigand" align=center />
+</div>
+
+<hr>
+
 
 The downstream ligand `L2` is linked to upstream signaling through a
 ligand-target prior, so each LRLR motif represents a biologically connected
